@@ -45,6 +45,13 @@ struct nanohub_spi_data {
 	uint16_t rx_offset;
 };
 
+// Set cs if it is under nanohub control.
+static void cs_set_value(const struct nanohub_spi_data *spi_data, int value) {
+	if (gpio_is_valid(spi_data->cs)) {
+		gpio_set_value(spi_data->cs, value);
+	}
+}
+
 #ifdef CONFIG_NANOHUB_BL_ST
 static uint8_t bl_checksum(const uint8_t *bytes, int length)
 {
@@ -185,7 +192,7 @@ static int spi_bl_open(const void *data)
 	spi_data->device->bits_per_word = 8;
 	ret = spi_setup(spi_data->device);
 	if (!ret)
-		gpio_set_value(spi_data->cs, 0);
+		cs_set_value(spi_data, 0);
 
 	return ret;
 }
@@ -194,7 +201,7 @@ static void spi_bl_close(const void *data)
 {
 	const struct nanohub_spi_data *spi_data = data;
 
-	gpio_set_value(spi_data->cs, 1);
+	cs_set_value(spi_data, 1);
 	spi_bus_unlock(spi_data->device->master);
 }
 
@@ -310,9 +317,9 @@ static int spi_bl_tx_rx(const void *data, struct spi_transfer *xfer,
 	ret = spi_bl_wait(data, bl_ready_state);
 	if (ret < 0)
 		return ret;
-	gpio_set_value(spi_data->cs, 0);
+	cs_set_value(spi_data, 0);
 	ret = spi_sync_locked(spi_data->device, &msg);
-	gpio_set_value(spi_data->cs, 1);
+	cs_set_value(spi_data, 1);
 	return ret;
 }
 
@@ -678,9 +685,7 @@ static int nanohub_spi_open(void *data)
 
 	down(&spi_data->spi_sem);
 	spi_bus_lock(spi_data->device->master);
-	udelay(40);
-	gpio_set_value(spi_data->cs, 0);
-	udelay(30);
+	cs_set_value(spi_data, 0);
 	return 0;
 }
 
@@ -688,10 +693,9 @@ static void nanohub_spi_close(void *data)
 {
 	struct nanohub_spi_data *spi_data = data;
 
-	gpio_set_value(spi_data->cs, 1);
+	cs_set_value(spi_data, 1);
 	spi_bus_unlock(spi_data->device->master);
 	up(&spi_data->spi_sem);
-	udelay(60);
 }
 
 void nanohub_spi_comms_init(struct nanohub_spi_data *spi_data)
@@ -745,18 +749,15 @@ static int nanohub_spi_probe(struct spi_device *spi)
 
 	spi_set_drvdata(spi, iio_dev);
 
-	if (gpio_is_valid(spi_data->data.pdata->spi_cs_gpio)) {
-		error =
-		    gpio_request(spi_data->data.pdata->spi_cs_gpio,
-				 "nanohub_spi_cs");
+	spi_data->cs = spi_data->data.pdata->spi_cs_gpio;
+	if (gpio_is_valid(spi_data->cs)) {
+		error = gpio_request(spi_data->cs, "nanohub_spi_cs");
 		if (error) {
+			spi_data->cs = -1;
 			pr_err("nanohub: spi_cs_gpio request failed\n");
 		} else {
-			spi_data->cs = spi_data->data.pdata->spi_cs_gpio;
 			gpio_direction_output(spi_data->cs, 1);
 		}
-	} else {
-		pr_err("nanohub: spi_cs_gpio is not valid\n");
 	}
 
 	spi_data->device = spi;
