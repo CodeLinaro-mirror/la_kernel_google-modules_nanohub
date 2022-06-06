@@ -21,5 +21,8 @@ struct nanohub_platform_data {
 	u32 num_shared_flash_banks;
 	struct nanohub_flash_bank *shared_flash_banks;
 #endif
+#ifdef CONFIG_NANOHUB_BL_NXP
+	const char *firmware_name;
+#endif
 };
 #endif /* __NANOHUB_NANOHUB_H */
