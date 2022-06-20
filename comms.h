@@ -39,6 +39,7 @@ struct nanohub_data;
 struct nanohub_comms {
 	uint32_t seq;
 	int timeout_write;
+	int timeout_read;
 	int timeout_ack;
 	int timeout_reply;
 	int (*open)(void *);

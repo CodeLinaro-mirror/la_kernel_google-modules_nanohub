@@ -701,11 +701,13 @@ static void nanohub_spi_close(void *data)
 void nanohub_spi_comms_init(struct nanohub_spi_data *spi_data)
 {
 	struct nanohub_comms *comms = &spi_data->data.comms;
+	int max_write, max_read;
 	int max_len = sizeof(struct nanohub_packet) + MAX_UINT8 +
 		      sizeof(struct nanohub_packet_crc);
 
 	comms->seq = 1;
-	comms->timeout_write = 520;
+	comms->timeout_write = 470;
+	comms->timeout_read = 740;
 	comms->timeout_ack = 272;
 	comms->timeout_reply = 512;
 	comms->open = nanohub_spi_open;
@@ -713,7 +715,11 @@ void nanohub_spi_comms_init(struct nanohub_spi_data *spi_data)
 	comms->write = nanohub_spi_write;
 	comms->read = nanohub_spi_read;
 
-	max_len += comms->timeout_write;
+	// nanohub_spi_write transactions
+	max_write = max_len + comms->timeout_write;
+	max_read = max_len + comms->timeout_read;
+	max_len = max(max_read, max_write);
+	// nanohub_spi_read transactions
 	max_len = max(max_len, comms->timeout_ack);
 	max_len = max(max_len, comms->timeout_reply);
 	max_len = (max_len + DMA_PAD) & ~DMA_PAD;

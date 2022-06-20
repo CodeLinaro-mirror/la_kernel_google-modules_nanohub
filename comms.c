@@ -312,15 +312,17 @@ static int get_reply(struct nanohub_data *data, struct nanohub_packet *response,
 	return ret;
 }
 
-static int nanohub_comms_tx_rx(struct nanohub_data *data,
+static int nanohub_comms_tx_rx(struct nanohub_data *data, uint32_t cmd,
 			       struct nanohub_packet_pad *pad, int packet_size,
 			       uint32_t seq, uint8_t *rx_id, uint8_t *rx,
 			       size_t rx_len)
 {
 	int ret;
+	int timeout = cmd == CMD_COMMS_WRITE ? data->comms.timeout_write :
+					       data->comms.timeout_read;
 
 	ret = data->comms.write(data, (uint8_t *)&pad->packet, packet_size,
-				data->comms.timeout_write);
+				timeout);
 
 	if (ret == packet_size) {
 		ret = get_reply(data, &pad->packet, seq);
@@ -376,7 +378,7 @@ int nanohub_comms_rx_retrans_boottime(struct nanohub_data *data, uint32_t cmd,
 				  false);
 
 		ret =
-		    nanohub_comms_tx_rx(data, pad, packet_size, seq, rx_id,
+		    nanohub_comms_tx_rx(data, cmd, pad, packet_size, seq, rx_id,
 					rx, rx_len);
 
 		if (nanohub_wakeup_eom(data,
@@ -430,7 +432,7 @@ int nanohub_comms_tx_rx_retrans(struct nanohub_data *data, uint32_t cmd,
 
 		data->comms.open(data);
 		ret =
-		    nanohub_comms_tx_rx(data, pad, packet_size, seq, rx_id, rx,
+		    nanohub_comms_tx_rx(data, cmd, pad, packet_size, seq, rx_id, rx,
 					rx_len);
 
 		if (nanohub_wakeup_eom(data,
