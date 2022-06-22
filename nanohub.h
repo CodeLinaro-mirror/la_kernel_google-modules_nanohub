@@ -10,6 +10,7 @@ struct nanohub_platform_data {
 	u32 wakeup_gpio;
 	u32 nreset_gpio;
 	u32 boot0_gpio;
+	u32 boot2_gpio;
 	u32 irq1_gpio;
 	u32 irq2_gpio;
 	u32 spi_cs_gpio;
