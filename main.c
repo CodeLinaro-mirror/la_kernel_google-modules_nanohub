@@ -1088,9 +1088,8 @@ static void nanohub_download_firmware(struct device *dev)
 	if (data->irq1)
 		disable_irq(data->irq1);
 
-	// FW download uses SERIAL_ISP mode.
-	int serial_isp = 0b110;
-	__nanohub_hw_reset(data, serial_isp);
+	// FW download uses SERIAL_ISP mode 110.
+	__nanohub_hw_reset(data, 0b110);
 
 	ret = nanohub_bl_download_firmware(data, fw_entry->data,
 					   fw_entry->size);
