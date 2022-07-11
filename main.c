@@ -21,14 +21,15 @@
 #include <linux/firmware.h>
 #include <linux/fs.h>
 #include <linux/cdev.h>
-#include <linux/uaccess.h>
 #include <linux/delay.h>
+#include <linux/interrupt.h>
+#include <linux/list.h>
 #include <linux/of_gpio.h>
 #include <linux/of_irq.h>
-#include <linux/interrupt.h>
+#include <linux/of_platform.h>
+#include <linux/platform_device.h>
 #include <linux/poll.h>
-#include <linux/list.h>
-#include <linux/vmalloc.h>
+#include <linux/regmap.h>
 #include <linux/spinlock.h>
 #include <linux/semaphore.h>
 #include <linux/sched.h>
@@ -36,6 +37,8 @@
 #include <linux/sched/signal.h>
 #include <linux/sched/types.h>
 #include <linux/time.h>
+#include <linux/uaccess.h>
+#include <linux/vmalloc.h>
 #include <uapi/linux/sched/types.h>
 
 #include "nanohub.h"
@@ -801,7 +804,9 @@ static void __nanohub_hw_reset(struct nanohub_data *data, int boot_mode)
 	int isp0 = boot_mode & 0x1;
 	int isp1 = (boot_mode & 0x2) >> 1;
 	int isp2 = (boot_mode & 0x4) >> 2;
+	int ret;
 
+	// Set the ISP mode
 	if (isp1 != 1) {
 		// ISP1 is not connected and is pulled high in ISP mode.
 		pr_err("nanohub_hw_reset: invalid boot mode (%d), ISP pin1 must be high\n",
@@ -811,6 +816,13 @@ static void __nanohub_hw_reset(struct nanohub_data *data, int boot_mode)
 	pr_info("nanohub_hw_reset: boot_mode=%d\n", boot_mode);
 	gpio_set_value(pdata->boot0_gpio, isp0);
 	gpio_set_value(pdata->boot2_gpio, isp2);
+
+	// Disable AFE_TX_SUP prior to MCU boot
+	ret = regmap_write(pdata->pmic_regmap, pdata->afe_control_reg, 0);
+	if (ret != 0)
+		pr_warn("nanohub: failed to disable afe_tx_sup ret=%x\n", ret);
+
+	// Reset MCU
 	gpio_set_value(pdata->nreset_gpio, 0);
 	usleep_range(1000, 2000);
 	gpio_set_value(pdata->nreset_gpio, 1);
@@ -1763,6 +1775,8 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 {
 	struct nanohub_platform_data *pdata;
 	struct device_node *dt = dev->of_node;
+	struct device_node *spmi_node;
+	struct platform_device *spmi_dev;
 #ifdef CONFIG_NANOHUB_BL_ST
 	const uint32_t *tmp;
 	struct property *prop;
@@ -1819,6 +1833,35 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 
 	/* optional (spi) */
 	pdata->spi_cs_gpio = of_get_named_gpio(dt, "sensorhub,spi-cs-gpio", 0);
+
+	/* required spmi controller info */
+	spmi_node = of_parse_phandle(dt, "sensorhub,spmi", 0);
+	if (!spmi_node) {
+		pr_err("nanohub: unable to find sensorhub,spmi node\n");
+		ret = -EINVAL;
+		goto free_pdata;
+	}
+	spmi_dev = of_find_device_by_node(spmi_node);
+	of_node_put(spmi_node);
+	if (!spmi_dev) {
+		pr_err("nanohub: unable to find sensorhub,spmi device\n");
+		ret = -EINVAL;
+		goto free_pdata;
+	}
+	pdata->pmic_regmap = dev_get_regmap(spmi_dev->dev.parent, NULL);
+	if (!pdata->pmic_regmap) {
+		pr_err("nanohub: unable to get spmi controller regmap\n");
+		ret = -EINVAL;
+		goto free_pdata;
+	}
+
+	/* required afe_tx_sup control register */
+	ret = of_property_read_u32(dt, "sensorhub,afe_control",
+				   &pdata->afe_control_reg);
+	if (ret < 0) {
+		pr_err("nanohub: missing sensorhub,afe_control in device tree\n");
+		goto free_pdata;
+	}
 
 #ifdef CONFIG_NANOHUB_BL_ST
 	/* optional (bl-max-frequency) */

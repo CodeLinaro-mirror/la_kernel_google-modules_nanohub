@@ -14,6 +14,8 @@ struct nanohub_platform_data {
 	u32 irq1_gpio;
 	u32 irq2_gpio;
 	u32 spi_cs_gpio;
+	struct regmap *pmic_regmap;
+	u32 afe_control_reg;
 #ifdef CONFIG_NANOHUB_BL_ST
 	u32 bl_max_speed_hz;
 	u32 bl_addr;
