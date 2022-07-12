@@ -822,6 +822,11 @@ static void __nanohub_hw_reset(struct nanohub_data *data, int boot_mode)
 	if (ret != 0)
 		pr_warn("nanohub: failed to disable afe_tx_sup ret=%x\n", ret);
 
+	// Disable 32KHz clock prior to MCU boot
+	ret = regmap_write(pdata->pmic_regmap, pdata->clk32_control_reg, 0);
+	if (ret != 0)
+		pr_warn("nanohub: failed to disable 32KHz clock ret=%x\n", ret);
+
 	// Reset MCU
 	gpio_set_value(pdata->nreset_gpio, 0);
 	usleep_range(1000, 2000);
@@ -1860,6 +1865,14 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 				   &pdata->afe_control_reg);
 	if (ret < 0) {
 		pr_err("nanohub: missing sensorhub,afe_control in device tree\n");
+		goto free_pdata;
+	}
+
+	/* required MCU 32KHz clock control register */
+	ret = of_property_read_u32(dt, "sensorhub,clk32_control",
+				   &pdata->clk32_control_reg);
+	if (ret < 0) {
+		pr_err("nanohub: missing sensorhub,clk32_control in device tree\n");
 		goto free_pdata;
 	}
 
