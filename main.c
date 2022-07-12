@@ -830,6 +830,18 @@ static void __nanohub_hw_reset(struct nanohub_data *data, int boot_mode)
 	// Reset MCU
 	gpio_set_value(pdata->nreset_gpio, 0);
 	usleep_range(1000, 2000);
+
+	// Reset MCU vddcore voltage after reset, but prior to MCU boot
+	ret = regmap_write(pdata->pmic_regmap, pdata->vddcore_control_reg,
+			   pdata->vddcore_voltage / 1000 & 0xff);
+	if (ret == 0)
+		ret = regmap_write(pdata->pmic_regmap,
+				   pdata->vddcore_control_reg + 1,
+				   pdata->vddcore_voltage / 1000 >> 8);
+	if (ret != 0)
+		pr_warn("nanohub: failed to reset vddcore ret=%x\n", ret);
+	usleep_range(1000, 2000);
+
 	gpio_set_value(pdata->nreset_gpio, 1);
 	usleep_range(10000, 20000);
 	nanohub_clear_err_cnt(data);
@@ -1865,6 +1877,20 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 				   &pdata->afe_control_reg);
 	if (ret < 0) {
 		pr_err("nanohub: missing sensorhub,afe_control in device tree\n");
+		goto free_pdata;
+	}
+
+	/* required vddcore control register and voltage */
+	ret = of_property_read_u32(dt, "sensorhub,vddcore_control",
+				   &pdata->vddcore_control_reg);
+	if (ret < 0) {
+		pr_err("nanohub: missing sensorhub,vddcore_control in device tree\n");
+		goto free_pdata;
+	}
+	ret = of_property_read_u32(dt, "sensorhub,vddcore_voltage",
+				   &pdata->vddcore_voltage);
+	if (ret < 0) {
+		pr_err("nanohub: missing sensorhub,vddcore_voltage in device tree\n");
 		goto free_pdata;
 	}
 
