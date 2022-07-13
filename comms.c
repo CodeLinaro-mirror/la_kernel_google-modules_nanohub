@@ -38,8 +38,8 @@
 //            Good for hw validation, but not production.
 //  CRC_STATIC Fast, inexpensive, catches protocol errors but not bit flips.
 
-#define CRC_CRC32
-#undef  CRC_STATIC
+#undef CRC_CRC32
+#define CRC_STATIC
 #define CRC_STATIC_VALUE        0x5A5A5A5A
 
 static const uint32_t crc_table[] = {
