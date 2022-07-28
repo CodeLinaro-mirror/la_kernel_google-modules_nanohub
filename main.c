@@ -55,6 +55,10 @@
 #include "bl_nxp.h"
 #endif
 
+#ifdef CONFIG_NANOHUB_DISPLAY
+#include "display.h"
+#endif
+
 #define READ_QUEUE_DEPTH	20
 #define APP_FROM_HOST_EVENTID	0x000000F8
 #define FIRST_SENSOR_EVENTID	0x00000200
@@ -120,6 +124,9 @@ static const struct gpio_config gconf[] = {
 	{ PLAT_GPIO_DEF(nreset, GPIOF_OUT_INIT_HIGH) },
 	{ PLAT_GPIO_DEF(boot0, GPIOF_OUT_INIT_HIGH) },
 	{ PLAT_GPIO_DEF(boot2, GPIOF_OUT_INIT_HIGH) },
+#ifdef CONFIG_NANOHUB_DISPLAY
+	{ PLAT_GPIO_DEF(display_select, GPIOF_OUT_INIT_HIGH) },
+#endif
 	{ PLAT_GPIO_DEF_IRQ(irq1, GPIOF_DIR_IN, 0) },
 	{ PLAT_GPIO_DEF_IRQ(irq2, GPIOF_DIR_IN, GPIO_OPT_OPTIONAL) },
 };
@@ -1323,6 +1330,9 @@ static struct device_attribute attributes[] = {
 	__ATTR(nreset, 0660, nanohub_pin_nreset_get, nanohub_pin_nreset_set),
 	__ATTR(boot0, 0660, nanohub_pin_boot0_get, nanohub_pin_boot0_set),
 	__ATTR(boot2, 0660, nanohub_pin_boot2_get, nanohub_pin_boot2_set),
+#ifdef CONFIG_NANOHUB_DISPLAY
+	__ATTR(display_select, 0660, nanohub_pin_display_select_get, nanohub_pin_display_select_set),
+#endif
 #ifdef CONFIG_NANOHUB_BL_ST
 	__ATTR(lock, 0220, NULL, nanohub_lock_bl),
 	__ATTR(unlock, 0220, NULL, nanohub_unlock_bl),
@@ -1848,6 +1858,12 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 		goto free_pdata;
 	}
 
+#ifdef CONFIG_NANOHUB_DISPLAY
+        /* optional (display select gpio) */
+	pdata->display_select_gpio =
+            of_get_named_gpio(dt, "sensorhub,display-select-gpio", 0);
+#endif
+
 	/* optional (spi) */
 	pdata->spi_cs_gpio = of_get_named_gpio(dt, "sensorhub,spi-cs-gpio", 0);
 
@@ -2107,6 +2123,9 @@ static void nanohub_release_gpios_irqs(struct nanohub_data *data)
 	gpio_set_value(pdata->boot0_gpio, 1);
 	gpio_free(pdata->boot0_gpio);
 	gpio_free(pdata->boot2_gpio);
+#ifdef CONFIG_NANOHUB_DISPLAY
+	gpio_free(pdata->display_select_gpio);
+#endif
 }
 
 struct iio_dev *nanohub_probe(struct device *dev, struct iio_dev *iio_dev)
