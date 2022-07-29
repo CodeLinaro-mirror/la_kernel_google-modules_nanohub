@@ -30,5 +30,8 @@ struct nanohub_platform_data {
 #ifdef CONFIG_NANOHUB_BL_NXP
 	const char *firmware_name;
 #endif
+#ifdef CONFIG_NANOHUB_DISPLAY
+        u32 display_select_gpio;
+#endif
 };
 #endif /* __NANOHUB_NANOHUB_H */
