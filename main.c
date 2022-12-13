@@ -1670,7 +1670,7 @@ static int nanohub_kthread(void *arg)
 	uint8_t rx_id;
 	struct device *dev = data->io[ID_NANOHUB_COMMS].dev;
 	static const struct sched_param param = {
-		.sched_priority = (MAX_USER_RT_PRIO/2)-1,
+		.sched_priority = (MAX_RT_PRIO/2)-1,
 	};
 
 	data->kthread_err_cnt = 0;
@@ -2144,7 +2144,7 @@ struct iio_dev *nanohub_probe(struct device *dev, struct iio_dev *iio_dev)
 	}
 
 	if (own_iio_dev) {
-		iio_dev = iio_device_alloc(sizeof(struct nanohub_data));
+		iio_dev = iio_device_alloc(dev, sizeof(struct nanohub_data));
 		if (!iio_dev)
 			return ERR_PTR(-ENOMEM);
 	}
