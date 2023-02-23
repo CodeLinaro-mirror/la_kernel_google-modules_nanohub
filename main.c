@@ -829,6 +829,11 @@ static void __nanohub_hw_reset(struct nanohub_data *data, int boot_mode)
 	if (ret != 0)
 		pr_warn("nanohub: failed to disable afe_tx_sup ret=%x\n", ret);
 
+	// Disable BOB EXT CTRL1 prior to MCU boot
+	ret = regmap_write(pdata->pmic_regmap, pdata->bob_ext_ctrl1_control_reg, 0);
+	if (ret != 0)
+		pr_warn("nanohub: failed to disable bob ext ctrl1 ret=%x\n", ret);
+
 	// Disable 32KHz clock prior to MCU boot
 	ret = regmap_write(pdata->pmic_regmap, pdata->clk32_control_reg, 0);
 	if (ret != 0)
@@ -1915,6 +1920,14 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 				   &pdata->clk32_control_reg);
 	if (ret < 0) {
 		pr_err("nanohub: missing sensorhub,clk32_control in device tree\n");
+		goto free_pdata;
+	}
+
+	/* required bob ext ctrl1 control register */
+	ret = of_property_read_u32(dt, "sensorhub,bob_ext_ctrl1_control",
+				   &pdata->bob_ext_ctrl1_control_reg);
+	if (ret < 0) {
+		pr_err("nanohub: missing sensorhub,bob_ext_ctrl1_control in device tree\n");
 		goto free_pdata;
 	}
 
