@@ -92,6 +92,12 @@ struct gpio_config {
 	u16 data_off;
 };
 
+struct device_config {
+	const char *name;
+	const uint8_t channels;
+	const bool is_kernel;
+};
+
 #define GPIO_OPT_HAS_IRQ	0x0001
 #define GPIO_OPT_OPTIONAL	0x8000
 
@@ -115,6 +121,8 @@ static int nanohub_hw_reset(struct nanohub_data *data, int boot_mode);
 // Kernel client support.
 static struct nanohub_data *priv_nanohub_data;
 EXPORT_SYMBOL(nanohub_send_message);
+EXPORT_SYMBOL(nanohub_register_listener);
+EXPORT_SYMBOL(nanohub_unregister_listener);
 
 static struct class *sensor_class;
 static int major;
@@ -176,13 +184,15 @@ static inline void nanohub_notify_thread(struct nanohub_data *data)
 static inline void nanohub_io_init(struct nanohub_io *io,
 				   struct nanohub_data *data,
 				   struct device *dev,
-				   int id)
+				   int id,
+				   bool is_kernel)
 {
 	init_waitqueue_head(&io->buf_wait);
 	INIT_LIST_HEAD(&io->buf_list);
 	io->data = data;
 	io->dev = dev;
 	io->id = id;
+	io->is_kernel = is_kernel;
 	atomic_set(&io->busy, 0);
 }
 
@@ -1383,38 +1393,35 @@ done:
 static int nanohub_create_devices(struct nanohub_data *data)
 {
 	int i, j, k, ret;
-	static const char *names[] = {
-		"nanohub_comms",
-		"nanohub",
-		"nanohub_audio",
-		"nanohub_display",
-		"nanohub_render",
-		"nanohub_debug_log",
-		"nanohub_metrics",
-		"nanohub_console",
-		"nanohub_rpc0",
-		"nanohub_rpc1",
-		"nanohub_brightness"
-	};
-	const uint8_t ids[] = {
-		1, ID_NANOHUB_CLIENT_NUM_IDS, 1, 1, 1, 1, 1, 1, 1, 1, 1
+	static const struct device_config device_configs[] = {
+		{"nanohub_comms", 1, false},
+		{"nanohub", ID_NANOHUB_CLIENT_NUM_IDS, false},
+		{"nanohub_audio", 1, true},
+		{"nanohub_display", 1, false},
+		{"nanohub_render", 1, false},
+		{"nanohub_debug_log", 1, false},
+		{"nanohub_metrics", 1, false},
+		{"nanohub_console", 1, false},
+		{"nanohub_rpc0", 1, false},
+		{"nanohub_rpc1", 1, false},
+		{"nanohub_brightness", 1, false},
 	};
 
 	for (i = 0, j = 0; j < ID_NANOHUB_MAX - ID_NANOHUB_CLIENT_NUM_IDS + 1; ++j) {
 		struct device *dev = device_create(sensor_class, NULL,
 						   MKDEV(major, i), data,
-						   names[j]);
+						   device_configs[j].name);
 		if (IS_ERR(dev)) {
 			ret = PTR_ERR(dev);
 			pr_err("nanohub: device_create failed for %s; err=%d\n",
-			       names[j], ret);
+				device_configs[j].name, ret);
 			goto fail_dev;
 		}
 
-		for (k = 0; k < ids[j]; ++i, ++k) {
+		for (k = 0; k < device_configs[j].channels; ++i, ++k) {
 			struct nanohub_io *io = &data->io[i];
 
-			nanohub_io_init(io, data, dev, i);
+			nanohub_io_init(io, data, dev, i, device_configs[j].is_kernel);
 		}
 	}
 
@@ -1516,7 +1523,7 @@ ssize_t nanohub_send_message(int channel_id, const char *buffer, size_t length)
 	int ret;
 
 	if (!data) {
-		pr_warn("nanohub is not ready for kernel access\n");
+		pr_warn("%s: nanohub is not ready for kernel access\n", __func__);
 		return -EAGAIN;
 	}
 
@@ -1529,6 +1536,32 @@ ssize_t nanohub_send_message(int channel_id, const char *buffer, size_t length)
 	release_wakeup(data);
 
 	return ret;
+}
+
+void nanohub_register_listener(int channel_id,
+				void (*on_message_received)(const char *buffer,
+				size_t length))
+{
+	struct nanohub_data *data = priv_nanohub_data;
+	struct nanohub_io *io;
+	if (!data) {
+		pr_warn("%s: nanohub is not ready for kernel access\n", __func__);
+		return;
+	}
+	io = &data->io[channel_id];
+	io->on_message_received = on_message_received;
+}
+
+void nanohub_unregister_listener(int channel_id)
+{
+	struct nanohub_data *data = priv_nanohub_data;
+	struct nanohub_io *io;
+	if (!data) {
+		pr_warn("%s: nanohub is not ready for kernel access\n", __func__);
+		return;
+	}
+	io = &data->io[channel_id];
+	io->on_message_received = NULL;
 }
 
 static unsigned int nanohub_poll(struct file *file, poll_table *wait)
@@ -1655,7 +1688,7 @@ static void nanohub_process_buffer(struct nanohub_data *data, uint8_t id,
 
 	if (id == ID_NANOHUB_CLIENT && atomic_read(&io->busy) != 1) {
 		pr_info("nanohub: dropping packet for /dev/nanohub/%d\n", id);
-	} else {
+	} else if (!io->is_kernel) {
 		nanohub_io_put_buf(io, *buf);
 		*buf = NULL;
 	}
@@ -1663,6 +1696,9 @@ static void nanohub_process_buffer(struct nanohub_data *data, uint8_t id,
 	if (wakeup)
 		__pm_wakeup_event(&data->wakesrc_read, data->wakeup_event_msec);
 	release_wakeup(data);
+	if (io->is_kernel && io->on_message_received) {
+		io->on_message_received((*buf)->buffer, (*buf)->length);
+	}
 }
 
 static int nanohub_kthread(void *arg)
@@ -2176,7 +2212,7 @@ struct iio_dev *nanohub_probe(struct device *dev, struct iio_dev *iio_dev)
 
 	init_waitqueue_head(&data->kthread_wait);
 
-	nanohub_io_init(&data->free_pool, data, dev, 0);
+	nanohub_io_init(&data->free_pool, data, dev, 0, false);
 
 	buf = vmalloc(sizeof(*buf) * READ_QUEUE_DEPTH);
 	data->vbuf = buf;

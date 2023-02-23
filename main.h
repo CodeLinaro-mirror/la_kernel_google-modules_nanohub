@@ -50,6 +50,8 @@ struct nanohub_io {
 	struct list_head buf_list;
 	atomic_t busy;
 	uint8_t id;
+	bool is_kernel;
+	void (*on_message_received)(const char *buffer, size_t length);
 };
 
 #ifdef CONFIG_NANOHUB_BL_NXP

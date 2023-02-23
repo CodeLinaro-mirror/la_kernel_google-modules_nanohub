@@ -31,4 +31,19 @@
 extern ssize_t nanohub_send_message(int channel_id, const char *buffer,
                                     size_t length);
 
+/**
+ * Register a message listener of a nanohub channel.
+ *
+ * on_message_received callback will be invoked when nanohub receives a new message
+ * from MCU on that channel.
+ */
+extern void nanohub_register_listener(
+	int channel_id,
+	void (*on_message_received)(const char *buffer, size_t length));
+
+/**
+ * Unregister the message listener of a nanohub channel.
+ */
+extern void nanohub_unregister_listener(int channel_id);
+
 #endif /* _NANOHUB_EXPORTS_H_ */
