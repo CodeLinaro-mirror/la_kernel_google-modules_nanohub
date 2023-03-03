@@ -1408,14 +1408,16 @@ static int nanohub_create_devices(struct nanohub_data *data)
 	};
 
 	for (i = 0, j = 0; j < ID_NANOHUB_MAX - ID_NANOHUB_CLIENT_NUM_IDS + 1; ++j) {
-		struct device *dev = device_create(sensor_class, NULL,
-						   MKDEV(major, i), data,
-						   device_configs[j].name);
-		if (IS_ERR(dev)) {
-			ret = PTR_ERR(dev);
-			pr_err("nanohub: device_create failed for %s; err=%d\n",
-				device_configs[j].name, ret);
-			goto fail_dev;
+		struct device *dev = NULL;
+		if (!device_configs[j].is_kernel) {
+			dev = device_create(sensor_class, NULL, MKDEV(major, i), data,
+						device_configs[j].name);
+			if (IS_ERR(dev)) {
+				ret = PTR_ERR(dev);
+				pr_err("nanohub: device_create failed for %s; err=%d\n",
+					device_configs[j].name, ret);
+				goto fail_dev;
+			}
 		}
 
 		for (k = 0; k < device_configs[j].channels; ++i, ++k) {
