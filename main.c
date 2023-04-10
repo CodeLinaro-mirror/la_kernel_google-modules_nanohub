@@ -864,6 +864,11 @@ static void __nanohub_hw_reset(struct nanohub_data *data, int boot_mode)
 		pr_warn("nanohub: failed to reset vddcore ret=%x\n", ret);
 	usleep_range(1000, 2000);
 
+	// Force S5A PGOOD high prior to MCU boot (Work-around for QCOM Case #06525336)
+	ret = regmap_write(pdata->pmic_regmap, pdata->s5a_pgood_state_reg, 0x80);
+	if (ret != 0)
+		pr_warn("nanohub: failed to set S5A PGOOD state ret=%x\n", ret);
+
 	gpio_set_value(pdata->nreset_gpio, 1);
 	usleep_range(10000, 20000);
 	nanohub_clear_err_cnt(data);
@@ -1966,6 +1971,14 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 				   &pdata->bob_ext_ctrl1_control_reg);
 	if (ret < 0) {
 		pr_err("nanohub: missing sensorhub,bob_ext_ctrl1_control in device tree\n");
+		goto free_pdata;
+	}
+
+	/* required S5A PGOOD State control register */
+	ret = of_property_read_u32(dt, "sensorhub,s5a_pgood_state_control",
+				   &pdata->s5a_pgood_state_reg);
+	if (ret < 0) {
+		pr_err("nanohub: missing sensorhub,s5a_pgood_state_control in device tree\n");
 		goto free_pdata;
 	}
 
