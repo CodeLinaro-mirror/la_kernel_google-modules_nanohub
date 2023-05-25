@@ -5,7 +5,7 @@
 //
 // Please add the exported symvers to your module's Makefile:
 // all: (MAKE) -C $(KERNEL_SRC) M=$(M) modules ...
-//      KBUILD_EXTRA_SYMBOLS="$(OUT_DIR)/../exynos-google-cw-extra/drivers/sensorhub/nanohub/Module.symvers"
+//      KBUILD_EXTRA_SYMBOLS="$(OUT_DIR)/../google-modules/nanohub/Module.symvers"
 //
 // Your module will have a module dependency on nanohub.
 
@@ -19,6 +19,7 @@
 #define NANOHUB_RPC0_CHANNEL_ID 22
 #define NANOHUB_RPC1_CHANNEL_ID 23
 #define NANOHUB_BRIGHTNESS_CHANNEL_ID 24
+#define NANOHUB_TOUCH_CHANNEL_ID 25
 
 /**
  * Sends a message over a nanohub channel.
