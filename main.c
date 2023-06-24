@@ -123,6 +123,7 @@ static struct nanohub_data *priv_nanohub_data;
 EXPORT_SYMBOL(nanohub_send_message);
 EXPORT_SYMBOL(nanohub_register_listener);
 EXPORT_SYMBOL(nanohub_unregister_listener);
+EXPORT_SYMBOL(nanohub_query_display_state);
 
 static struct class *sensor_class;
 static int major;
@@ -1351,7 +1352,9 @@ static struct device_attribute attributes[] = {
 	__ATTR(boot0, 0660, nanohub_pin_boot0_get, nanohub_pin_boot0_set),
 	__ATTR(boot2, 0660, nanohub_pin_boot2_get, nanohub_pin_boot2_set),
 #ifdef CONFIG_NANOHUB_DISPLAY
-	__ATTR(display_select, 0660, nanohub_pin_display_select_get, nanohub_pin_display_select_set),
+	__ATTR(display_select, 0660, nanohub_pin_display_select_get,
+	       nanohub_pin_display_select_set),
+	__ATTR(display_state, 0440, nanohub_get_display_state, NULL),
 #endif
 #ifdef CONFIG_NANOHUB_BL_ST
 	__ATTR(lock, 0220, NULL, nanohub_lock_bl),
@@ -1361,7 +1364,8 @@ static struct device_attribute attributes[] = {
 	__ATTR(firmware_name, 0440, nanohub_firmware_name_query, NULL),
 	__ATTR(download_firmware, 0220, NULL, nanohub_download_firmware_request),
 #endif
-	__ATTR(wakeup_event_msec, 0660, nanohub_wakeup_event_msec_get, nanohub_wakeup_event_msec_set),
+	__ATTR(wakeup_event_msec, 0660, nanohub_wakeup_event_msec_get,
+	       nanohub_wakeup_event_msec_set),
 };
 
 static inline int nanohub_create_sensor(struct nanohub_data *data)
@@ -1399,18 +1403,21 @@ static int nanohub_create_devices(struct nanohub_data *data)
 {
 	int i, j, k, ret;
 	static const struct device_config device_configs[] = {
-		{"nanohub_comms", 1, false},
-		{"nanohub", ID_NANOHUB_CLIENT_NUM_IDS, false},
-		{"nanohub_audio", 1, true},
-		{"nanohub_display", 1, false},
-		{"nanohub_render", 1, false},
-		{"nanohub_debug_log", 1, false},
-		{"nanohub_metrics", 1, false},
-		{"nanohub_console", 1, false},
-		{"nanohub_rpc0", 1, false},
-		{"nanohub_rpc1", 1, false},
-		{"nanohub_brightness", 1, false},
+		{ "nanohub_comms", 1, false },
+		{ "nanohub", ID_NANOHUB_CLIENT_NUM_IDS, false },
+		{ "nanohub_audio", 1, true },
+		{ "nanohub_display", 1, false },
+		{ "nanohub_render", 1, false },
+		{ "nanohub_debug_log", 1, false },
+		{ "nanohub_metrics", 1, false },
+		{ "nanohub_console", 1, false },
+		{ "nanohub_rpc0", 1, false },
+		{ "nanohub_rpc1", 1, false },
+		{ "nanohub_brightness", 1, false },
+		{ "nanohub_touch", 1, true },
+		{ "nanohub_display_kernel", 1, true },
 	};
+	static_assert(ARRAY_SIZE(device_configs) == ID_NANOHUB_MAX - ID_NANOHUB_CLIENT_NUM_IDS + 1);
 
 	for (i = 0, j = 0; j < ID_NANOHUB_MAX - ID_NANOHUB_CLIENT_NUM_IDS + 1; ++j) {
 		struct device *dev = NULL;
@@ -1569,6 +1576,15 @@ void nanohub_unregister_listener(int channel_id)
 	}
 	io = &data->io[channel_id];
 	io->on_message_received = NULL;
+}
+
+int nanohub_query_display_state(void)
+{
+#ifdef CONFIG_NANOHUB_DISPLAY
+	return nanohub_query_display_state_internal(priv_nanohub_data);
+#else
+	return -ENOSYS;
+#endif
 }
 
 static unsigned int nanohub_poll(struct file *file, poll_table *wait)
