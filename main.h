@@ -66,6 +66,7 @@ enum fw_state {
 #define FW_NAME_SIZE		64
 struct firmware_request {
 	char fw_name[FW_NAME_SIZE];
+	uint32_t fw_image_offset;
 	atomic_t state;
 	int result;
 	struct completion fw_complete;

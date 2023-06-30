@@ -151,29 +151,39 @@ int nanohub_bl_execute(struct nanohub_data *data, uint32_t prgm_counter,
 int nanohub_bl_download_firmware(struct nanohub_data *data,
 				 const uint8_t *buffer, uint32_t size)
 {
-	const uint32_t kSpOffset = 0;
-	const uint32_t kPcOffset = 1;
-	const uint32_t kLoadOffset = 13;
+
+	uint32_t firmware_size = size;
+	uint32_t firmware_offset = 0;
+
+	// Handle signed firmware
 	const uint32_t kSignedOffset = 0x1000;
 	const uint32_t kMagicOffset = 0x400;
 	const uint8_t kMagic[] = { 'C', 'H', 'R', 'E' };
-	uint32_t *firmware;
-	uint32_t ram_addr, stack_ptr, prgm_counter;
-	int ret = 0;
-
-	// Handle signed firmware
-	if (size > kSignedOffset &&
+	if (firmware_size > kSignedOffset &&
 	    memcmp(buffer + kMagicOffset, kMagic, sizeof(kMagic)) == 0) {
-		buffer += kSignedOffset;
-		size -= kSignedOffset;
+		firmware_offset = kSignedOffset;
+		firmware_size -= kSignedOffset;
 	}
 
-	if (size < 64) {
+	if (firmware_size < 64) {
 		pr_err("nanohub: %s invalid size\n", __func__);
 		return -ETOOSMALL;
 	}
 
-	firmware = (uint32_t *)buffer;
+	return nanohub_bl_download_firmware_buffer(
+	    data, buffer + firmware_offset, firmware_size);
+}
+
+int nanohub_bl_download_firmware_buffer(struct nanohub_data *data,
+					const uint8_t *buffer,
+					uint32_t size) {
+	const uint32_t kSpOffset = 0;
+	const uint32_t kPcOffset = 1;
+	const uint32_t kLoadOffset = 13;
+	uint32_t ram_addr, stack_ptr, prgm_counter;
+	uint32_t *firmware = (uint32_t *)buffer;
+	int ret = 0;
+
 	ram_addr = firmware[kLoadOffset];
 	stack_ptr = firmware[kSpOffset];
 	prgm_counter = firmware[kPcOffset];

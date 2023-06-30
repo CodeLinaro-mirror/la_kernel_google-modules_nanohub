@@ -1116,7 +1116,8 @@ static ssize_t nanohub_download_firmware_request(struct device *dev,
 	struct nanohub_data *data = dev_get_drvdata(dev);
 	struct firmware_request *fw_request = &data->firmware_request;
 	char *fw_name = fw_request->fw_name;
-	int ret;
+	uint32_t* fw_image_offset = &fw_request->fw_image_offset;
+	int i, ret;
 
 	if (atomic_cmpxchg(&fw_request->state, FW_IDLE, FW_PENDING) !=
 	    FW_IDLE) {
@@ -1134,6 +1135,17 @@ static ssize_t nanohub_download_firmware_request(struct device *dev,
 	if (fw_name[count - 1] == '\n')
 		fw_name[count - 1] = 0;
 	fw_name[count] = 0;
+
+	// Parse firmware name then firmware image offset which are expected
+	// to be separated by a space. Offset is optional.
+	*fw_image_offset = 0;
+	for (i = 0; i < strlen(fw_name); i++) {
+		if (fw_name[i] == ' ') {
+			ret = kstrtou32(fw_name + i + 1, 10, fw_image_offset);
+			fw_name[i] = 0;
+			break;
+		}
+	}
 
 	atomic_set(&fw_request->state, FW_REQUESTED);
 	nanohub_notify_thread(data);
@@ -1157,6 +1169,8 @@ static void nanohub_download_firmware(struct device *dev)
 	int ret;
 
 	pr_info("nanohub: firmware download: %s\n", fw_request->fw_name);
+	pr_info("nanohub: firmware image offset: %lu\n",
+		fw_request->fw_image_offset);
 
 	atomic_set(&fw_request->state, FW_IN_PROGRESS);
 	ret = request_firmware(&fw_entry, fw_request->fw_name, dev);
@@ -1174,8 +1188,14 @@ static void nanohub_download_firmware(struct device *dev)
 	// FW download uses SERIAL_ISP mode 110.
 	__nanohub_hw_reset(data, 0b110);
 
-	ret = nanohub_bl_download_firmware(data, fw_entry->data,
-					   fw_entry->size);
+	if (fw_request->fw_image_offset != 0) {
+		ret = nanohub_bl_download_firmware_buffer(
+		    data, fw_entry->data + fw_request->fw_image_offset,
+		    fw_entry->size - fw_request->fw_image_offset);
+	} else {
+		ret = nanohub_bl_download_firmware(data, fw_entry->data,
+						   fw_entry->size);
+	}
 
 	mcu_wakeup_gpio_set_value(data, 1);
 	if (data->irq1)
