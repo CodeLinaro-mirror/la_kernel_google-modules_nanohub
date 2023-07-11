@@ -76,6 +76,13 @@
 #define WAKEUP_ERR_CNT		4
 #define BL_MAX_SPEED_HZ		1000000
 
+#define GPIO05_INT_SET_TYPE			0x00008C11
+#define GPIO05_INT_POLARITY_HIGH		0x00008C12
+#define GPIO05_INT_EN_SET 			0x00008C15
+#define GPIO05_INT_EN_CLR 			0x00008C16
+#define GPIO05_INT_MID_SEL 			0x00008C1A
+#define GPIO05_OUTPUT_CTRL 			0x00008C44
+
 /**
  * struct gpio_config - this is a binding between platform data and driver data
  * @label:     for diagnostics
@@ -117,6 +124,7 @@ static ssize_t nanohub_write(struct file *, const char *, size_t, loff_t *);
 static unsigned int nanohub_poll(struct file *, poll_table *);
 static int nanohub_release(struct inode *, struct file *);
 static int nanohub_hw_reset(struct nanohub_data *data, int boot_mode);
+static int nanohub_pmic_irq_config(struct regmap *pmic_regmap);
 
 // Kernel client support.
 static struct nanohub_data *priv_nanohub_data;
@@ -883,6 +891,24 @@ static int nanohub_hw_reset(struct nanohub_data *data, int boot_mode)
 	if (!ret) {
 		__nanohub_hw_reset(data, boot_mode);
 		nanohub_wakeup_unlock(data);
+	}
+
+	return ret;
+}
+
+// Configure PM_GPIO_05 to function as PMIC_IRQ
+static int nanohub_pmic_irq_config(struct regmap *pmic_regmap)
+{
+	int ret;
+	// Command seqeuence provided by QCOM in Case #06209787
+	// GPIO05 kernel write permission enabled by gpar/529000
+	ret = regmap_write(pmic_regmap, GPIO05_INT_SET_TYPE, 0x1);
+	ret |= regmap_write(pmic_regmap, GPIO05_INT_POLARITY_HIGH, 0x1);
+	ret |= regmap_write(pmic_regmap, GPIO05_INT_EN_SET, 0x1);
+	ret |= regmap_write(pmic_regmap, GPIO05_INT_EN_CLR, 0x1);
+	ret |= regmap_write(pmic_regmap, GPIO05_OUTPUT_CTRL, 0x82);
+	if (ret) {
+		pr_warn("nanohob: a PMIC_IRQ write operation failed, ret=%x\n", ret);
 	}
 
 	return ret;
@@ -1874,6 +1900,7 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 	uint32_t u, i;
 #endif
 	int ret;
+	u32 val = 0;
 
 	if (!dt)
 		return ERR_PTR(-ENODEV);
@@ -1996,6 +2023,11 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 	if (ret < 0) {
 		pr_err("nanohub: missing sensorhub,s5a_pgood_state_control in device tree\n");
 		goto free_pdata;
+	}
+
+	ret = of_property_read_u32(dt, "sensorhub,pmic_irq_enable", &val);
+	if (!ret && val) {
+		nanohub_pmic_irq_config(pdata->pmic_regmap);
 	}
 
 #ifdef CONFIG_NANOHUB_BL_ST
