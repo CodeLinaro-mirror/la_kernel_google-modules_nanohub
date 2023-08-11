@@ -66,6 +66,7 @@ enum fw_state {
 #define FW_NAME_SIZE		64
 struct firmware_request {
 	char fw_name[FW_NAME_SIZE];
+	uint32_t fw_image_offset;
 	atomic_t state;
 	int result;
 	struct completion fw_complete;
@@ -86,7 +87,9 @@ struct nanohub_data {
 	#define ID_NANOHUB_RPC0 22
 	#define ID_NANOHUB_RPC1 23
 	#define ID_NANOHUB_BRIGHTNESS 24
-	#define ID_NANOHUB_MAX 25
+	#define ID_NANOHUB_TOUCH 25
+	#define ID_NANOHUB_DISPLAY_KERNEL 26
+	#define ID_NANOHUB_MAX 27
 
 	struct iio_dev *iio_dev;
 	struct nanohub_io io[ID_NANOHUB_MAX];

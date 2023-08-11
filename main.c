@@ -76,6 +76,13 @@
 #define WAKEUP_ERR_CNT		4
 #define BL_MAX_SPEED_HZ		1000000
 
+#define GPIO05_INT_SET_TYPE			0x00008C11
+#define GPIO05_INT_POLARITY_HIGH		0x00008C12
+#define GPIO05_INT_EN_SET 			0x00008C15
+#define GPIO05_INT_EN_CLR 			0x00008C16
+#define GPIO05_INT_MID_SEL 			0x00008C1A
+#define GPIO05_OUTPUT_CTRL 			0x00008C44
+
 /**
  * struct gpio_config - this is a binding between platform data and driver data
  * @label:     for diagnostics
@@ -117,12 +124,14 @@ static ssize_t nanohub_write(struct file *, const char *, size_t, loff_t *);
 static unsigned int nanohub_poll(struct file *, poll_table *);
 static int nanohub_release(struct inode *, struct file *);
 static int nanohub_hw_reset(struct nanohub_data *data, int boot_mode);
+static int nanohub_pmic_irq_config(struct regmap *pmic_regmap);
 
 // Kernel client support.
 static struct nanohub_data *priv_nanohub_data;
 EXPORT_SYMBOL(nanohub_send_message);
 EXPORT_SYMBOL(nanohub_register_listener);
 EXPORT_SYMBOL(nanohub_unregister_listener);
+EXPORT_SYMBOL(nanohub_query_display_state);
 
 static struct class *sensor_class;
 static int major;
@@ -887,6 +896,24 @@ static int nanohub_hw_reset(struct nanohub_data *data, int boot_mode)
 	return ret;
 }
 
+// Configure PM_GPIO_05 to function as PMIC_IRQ
+static int nanohub_pmic_irq_config(struct regmap *pmic_regmap)
+{
+	int ret;
+	// Command seqeuence provided by QCOM in Case #06209787
+	// GPIO05 kernel write permission enabled by gpar/529000
+	ret = regmap_write(pmic_regmap, GPIO05_INT_SET_TYPE, 0x1);
+	ret |= regmap_write(pmic_regmap, GPIO05_INT_POLARITY_HIGH, 0x1);
+	ret |= regmap_write(pmic_regmap, GPIO05_INT_EN_SET, 0x1);
+	ret |= regmap_write(pmic_regmap, GPIO05_INT_EN_CLR, 0x1);
+	ret |= regmap_write(pmic_regmap, GPIO05_OUTPUT_CTRL, 0x82);
+	if (ret) {
+		pr_warn("nanohob: a PMIC_IRQ write operation failed, ret=%x\n", ret);
+	}
+
+	return ret;
+}
+
 static ssize_t nanohub_try_hw_reset(struct device *dev,
 				struct device_attribute *attr,
 				const char *buf, size_t count)
@@ -1089,7 +1116,8 @@ static ssize_t nanohub_download_firmware_request(struct device *dev,
 	struct nanohub_data *data = dev_get_drvdata(dev);
 	struct firmware_request *fw_request = &data->firmware_request;
 	char *fw_name = fw_request->fw_name;
-	int ret;
+	uint32_t* fw_image_offset = &fw_request->fw_image_offset;
+	int i, ret;
 
 	if (atomic_cmpxchg(&fw_request->state, FW_IDLE, FW_PENDING) !=
 	    FW_IDLE) {
@@ -1107,6 +1135,17 @@ static ssize_t nanohub_download_firmware_request(struct device *dev,
 	if (fw_name[count - 1] == '\n')
 		fw_name[count - 1] = 0;
 	fw_name[count] = 0;
+
+	// Parse firmware name then firmware image offset which are expected
+	// to be separated by a space. Offset is optional.
+	*fw_image_offset = 0;
+	for (i = 0; i < strlen(fw_name); i++) {
+		if (fw_name[i] == ' ') {
+			ret = kstrtou32(fw_name + i + 1, 10, fw_image_offset);
+			fw_name[i] = 0;
+			break;
+		}
+	}
 
 	atomic_set(&fw_request->state, FW_REQUESTED);
 	nanohub_notify_thread(data);
@@ -1130,6 +1169,8 @@ static void nanohub_download_firmware(struct device *dev)
 	int ret;
 
 	pr_info("nanohub: firmware download: %s\n", fw_request->fw_name);
+	pr_info("nanohub: firmware image offset: %lu\n",
+		fw_request->fw_image_offset);
 
 	atomic_set(&fw_request->state, FW_IN_PROGRESS);
 	ret = request_firmware(&fw_entry, fw_request->fw_name, dev);
@@ -1147,8 +1188,14 @@ static void nanohub_download_firmware(struct device *dev)
 	// FW download uses SERIAL_ISP mode 110.
 	__nanohub_hw_reset(data, 0b110);
 
-	ret = nanohub_bl_download_firmware(data, fw_entry->data,
-					   fw_entry->size);
+	if (fw_request->fw_image_offset != 0) {
+		ret = nanohub_bl_download_firmware_buffer(
+		    data, fw_entry->data + fw_request->fw_image_offset,
+		    fw_entry->size - fw_request->fw_image_offset);
+	} else {
+		ret = nanohub_bl_download_firmware(data, fw_entry->data,
+						   fw_entry->size);
+	}
 
 	mcu_wakeup_gpio_set_value(data, 1);
 	if (data->irq1)
@@ -1351,7 +1398,9 @@ static struct device_attribute attributes[] = {
 	__ATTR(boot0, 0660, nanohub_pin_boot0_get, nanohub_pin_boot0_set),
 	__ATTR(boot2, 0660, nanohub_pin_boot2_get, nanohub_pin_boot2_set),
 #ifdef CONFIG_NANOHUB_DISPLAY
-	__ATTR(display_select, 0660, nanohub_pin_display_select_get, nanohub_pin_display_select_set),
+	__ATTR(display_select, 0660, nanohub_pin_display_select_get,
+	       nanohub_pin_display_select_set),
+	__ATTR(display_state, 0440, nanohub_get_display_state, NULL),
 #endif
 #ifdef CONFIG_NANOHUB_BL_ST
 	__ATTR(lock, 0220, NULL, nanohub_lock_bl),
@@ -1361,7 +1410,8 @@ static struct device_attribute attributes[] = {
 	__ATTR(firmware_name, 0440, nanohub_firmware_name_query, NULL),
 	__ATTR(download_firmware, 0220, NULL, nanohub_download_firmware_request),
 #endif
-	__ATTR(wakeup_event_msec, 0660, nanohub_wakeup_event_msec_get, nanohub_wakeup_event_msec_set),
+	__ATTR(wakeup_event_msec, 0660, nanohub_wakeup_event_msec_get,
+	       nanohub_wakeup_event_msec_set),
 };
 
 static inline int nanohub_create_sensor(struct nanohub_data *data)
@@ -1399,18 +1449,21 @@ static int nanohub_create_devices(struct nanohub_data *data)
 {
 	int i, j, k, ret;
 	static const struct device_config device_configs[] = {
-		{"nanohub_comms", 1, false},
-		{"nanohub", ID_NANOHUB_CLIENT_NUM_IDS, false},
-		{"nanohub_audio", 1, true},
-		{"nanohub_display", 1, false},
-		{"nanohub_render", 1, false},
-		{"nanohub_debug_log", 1, false},
-		{"nanohub_metrics", 1, false},
-		{"nanohub_console", 1, false},
-		{"nanohub_rpc0", 1, false},
-		{"nanohub_rpc1", 1, false},
-		{"nanohub_brightness", 1, false},
+		{ "nanohub_comms", 1, false },
+		{ "nanohub", ID_NANOHUB_CLIENT_NUM_IDS, false },
+		{ "nanohub_audio", 1, true },
+		{ "nanohub_display", 1, false },
+		{ "nanohub_render", 1, false },
+		{ "nanohub_debug_log", 1, false },
+		{ "nanohub_metrics", 1, false },
+		{ "nanohub_console", 1, false },
+		{ "nanohub_rpc0", 1, false },
+		{ "nanohub_rpc1", 1, false },
+		{ "nanohub_brightness", 1, false },
+		{ "nanohub_touch", 1, true },
+		{ "nanohub_display_kernel", 1, true },
 	};
+	static_assert(ARRAY_SIZE(device_configs) == ID_NANOHUB_MAX - ID_NANOHUB_CLIENT_NUM_IDS + 1);
 
 	for (i = 0, j = 0; j < ID_NANOHUB_MAX - ID_NANOHUB_CLIENT_NUM_IDS + 1; ++j) {
 		struct device *dev = NULL;
@@ -1569,6 +1622,15 @@ void nanohub_unregister_listener(int channel_id)
 	}
 	io = &data->io[channel_id];
 	io->on_message_received = NULL;
+}
+
+int nanohub_query_display_state(void)
+{
+#ifdef CONFIG_NANOHUB_DISPLAY
+	return nanohub_query_display_state_internal(priv_nanohub_data);
+#else
+	return -ENOSYS;
+#endif
 }
 
 static unsigned int nanohub_poll(struct file *file, poll_table *wait)
@@ -1858,6 +1920,7 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 	uint32_t u, i;
 #endif
 	int ret;
+	u32 val = 0;
 
 	if (!dt)
 		return ERR_PTR(-ENODEV);
@@ -1980,6 +2043,11 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 	if (ret < 0) {
 		pr_err("nanohub: missing sensorhub,s5a_pgood_state_control in device tree\n");
 		goto free_pdata;
+	}
+
+	ret = of_property_read_u32(dt, "sensorhub,pmic_irq_enable", &val);
+	if (!ret && val) {
+		nanohub_pmic_irq_config(pdata->pmic_regmap);
 	}
 
 #ifdef CONFIG_NANOHUB_BL_ST

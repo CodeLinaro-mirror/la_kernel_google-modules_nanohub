@@ -5,7 +5,7 @@
 //
 // Please add the exported symvers to your module's Makefile:
 // all: (MAKE) -C $(KERNEL_SRC) M=$(M) modules ...
-//      KBUILD_EXTRA_SYMBOLS="$(OUT_DIR)/../exynos-google-cw-extra/drivers/sensorhub/nanohub/Module.symvers"
+//      KBUILD_EXTRA_SYMBOLS="$(OUT_DIR)/../google-modules/nanohub/Module.symvers"
 //
 // Your module will have a module dependency on nanohub.
 
@@ -19,6 +19,8 @@
 #define NANOHUB_RPC0_CHANNEL_ID 22
 #define NANOHUB_RPC1_CHANNEL_ID 23
 #define NANOHUB_BRIGHTNESS_CHANNEL_ID 24
+#define NANOHUB_TOUCH_CHANNEL_ID 25
+#define NANOHUB_DISPLAY_KERNEL_CHANNEL_ID 26
 
 /**
  * Sends a message over a nanohub channel.
@@ -45,5 +47,25 @@ extern void nanohub_register_listener(
  * Unregister the message listener of a nanohub channel.
  */
 extern void nanohub_unregister_listener(int channel_id);
+
+/**
+ * MCU display power state returned from nanohub_query_display_state
+ */
+enum mcu_display_mode {
+	MCU_DISPLAY_NONE = 0,
+	MCU_DISPLAY_INIT = 1,
+	MCU_DISPLAY_SLEEP = 2,
+	MCU_DISPLAY_OFF = 3,
+	MCU_DISPLAY_IDLE = 4,
+	MCU_DISPLAY_ON = 5,
+	MCU_DISPLAY_HIGH_BRIGHTNESS = 6,
+};
+
+/**
+ * Query the display power state from MCU when display is controlled by MCU.
+ * MCU_DISPLAY_NONE, when MCU doesn't control display.
+ */
+
+extern int nanohub_query_display_state(void);
 
 #endif /* _NANOHUB_EXPORTS_H_ */

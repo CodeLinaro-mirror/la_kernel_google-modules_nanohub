@@ -23,4 +23,8 @@ ssize_t nanohub_pin_display_select_set(struct device *dev,
                                        struct device_attribute *attr,
                                        const char *buf, size_t count);
 
+ssize_t nanohub_get_display_state(struct device *dev, struct device_attribute *attr, char *buf);
+
+int nanohub_query_display_state_internal(struct nanohub_data *data);
+
 #endif

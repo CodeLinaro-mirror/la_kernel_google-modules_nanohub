@@ -46,6 +46,9 @@ int nanohub_bl_execute(struct nanohub_data *data, uint32_t prgm_counter,
 
 int nanohub_bl_download_firmware(struct nanohub_data *, const uint8_t *firmware,
 				uint32_t size);
+int nanohub_bl_download_firmware_buffer(struct nanohub_data *,
+					const uint8_t *firmware,
+					uint32_t size);
 
 #define BL_COMMAND_WRITE_MEMORY		0x04
 #define BL_COMMAND_EXECUTE		0x09
