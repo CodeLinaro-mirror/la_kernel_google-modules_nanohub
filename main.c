@@ -871,6 +871,10 @@ static void __nanohub_hw_reset(struct nanohub_data *data, int boot_mode)
 				   pdata->vddcore_voltage / 1000 >> 8);
 	if (ret != 0)
 		pr_warn("nanohub: failed to reset vddcore ret=%x\n", ret);
+        // Make sure MCU vddcore rail is enabled since the MCU can disable it
+	ret = regmap_write(pdata->pmic_regmap, pdata->vddcore_enable_reg, 0x80);
+	if (ret != 0)
+		pr_warn("nanohub: failed to enable MCU vddcore ret=%x\n", ret);
 	usleep_range(1000, 2000);
 
 	// Force S5A PGOOD high prior to MCU boot (Work-around for QCOM Case #06525336)
@@ -2007,11 +2011,17 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 		goto free_pdata;
 	}
 
-	/* required vddcore control register and voltage */
+	/* required vddcore control register, enable register, and voltage */
 	ret = of_property_read_u32(dt, "sensorhub,vddcore_control",
 				   &pdata->vddcore_control_reg);
 	if (ret < 0) {
 		pr_err("nanohub: missing sensorhub,vddcore_control in device tree\n");
+		goto free_pdata;
+	}
+	ret = of_property_read_u32(dt, "sensorhub,vddcore_enable",
+				   &pdata->vddcore_enable_reg);
+	if (ret < 0) {
+		pr_err("nanohub: missing sensorhub,vddcore_enable in device tree\n");
 		goto free_pdata;
 	}
 	ret = of_property_read_u32(dt, "sensorhub,vddcore_voltage",

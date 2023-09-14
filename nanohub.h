@@ -17,6 +17,7 @@ struct nanohub_platform_data {
 	struct regmap *pmic_regmap;
 	u32 afe_control_reg;
 	u32 vddcore_control_reg;
+	u32 vddcore_enable_reg;
 	u32 vddcore_voltage;
 	u32 clk32_control_reg;
 	u32 bob_ext_ctrl1_control_reg;
