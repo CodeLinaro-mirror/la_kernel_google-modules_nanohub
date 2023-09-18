@@ -242,7 +242,7 @@ static int read_ack(struct nanohub_data *data, struct nanohub_packet *response,
 static int read_msg(struct nanohub_data *data, struct nanohub_packet *response,
 		    int timeout)
 {
-	int ret, i;
+	int ret = ERROR_NACK, i;
 	const int max_size = sizeof(struct nanohub_packet) + MAX_UINT8 +
 	    sizeof(struct nanohub_packet_crc);
 	unsigned long end = jiffies + msecs_to_jiffies(READ_MSG_TIMEOUT_MS);
