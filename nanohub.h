@@ -22,6 +22,7 @@ struct nanohub_platform_data {
 	u32 clk32_control_reg;
 	u32 bob_ext_ctrl1_control_reg;
 	u32 s5a_pgood_state_reg;
+	struct regulator *vddio;
 #ifdef CONFIG_NANOHUB_BL_ST
 	u32 bl_max_speed_hz;
 	u32 bl_addr;

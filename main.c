@@ -30,6 +30,7 @@
 #include <linux/platform_device.h>
 #include <linux/poll.h>
 #include <linux/regmap.h>
+#include <linux/regulator/consumer.h>
 #include <linux/spinlock.h>
 #include <linux/semaphore.h>
 #include <linux/sched.h>
@@ -2058,6 +2059,32 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 	ret = of_property_read_u32(dt, "sensorhub,pmic_irq_enable", &val);
 	if (!ret && val) {
 		nanohub_pmic_irq_config(pdata->pmic_regmap);
+	}
+
+	pdata->vddio = devm_regulator_get_optional(dev, "rt5xx-vddio");
+	if (!IS_ERR(pdata->vddio)) {
+		u32 vals[2];
+		ret = of_property_read_u32(dt, "sensorhub,rt5xx-vddio-current", &val);
+		if (!ret) {
+			ret = regulator_set_load(pdata->vddio, val);
+			if (ret < 0) {
+				pr_err("nanohub: error setting rt5xx-vddio load\n");
+				goto free_pdata;
+			}
+		}
+		ret = of_property_read_u32_array(dt, "sensorhub,rt5xx-vddio-voltage", vals, 2);
+		if (!ret) {
+			ret = regulator_set_voltage(pdata->vddio, vals[0], vals[1]);
+			if (ret < 0) {
+				pr_err("nanohub: error setting rt5xx-vddio voltage\n");
+				goto free_pdata;
+			}
+		}
+		ret = regulator_enable(pdata->vddio);
+		if (ret < 0) {
+			pr_err("nanohub: error enabling rt5xx-vddio\n");
+			goto free_pdata;
+		}
 	}
 
 #ifdef CONFIG_NANOHUB_BL_ST
