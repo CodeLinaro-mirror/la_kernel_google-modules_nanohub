@@ -25,6 +25,9 @@ ssize_t nanohub_pin_display_select_set(struct device *dev,
 
 ssize_t nanohub_get_display_state(struct device *dev, struct device_attribute *attr, char *buf);
 
-int nanohub_query_display_state_internal(struct nanohub_data *data);
+ssize_t nanohub_get_display_state_no_check(struct device *dev, struct device_attribute *attr,
+					   char *buf);
+
+int nanohub_query_display_state_internal(struct nanohub_data *data, bool check_ownership);
 
 #endif
