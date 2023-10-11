@@ -883,6 +883,10 @@ static void __nanohub_hw_reset(struct nanohub_data *data, int boot_mode)
 	if (ret != 0)
 		pr_warn("nanohub: failed to set S5A PGOOD state ret=%x\n", ret);
 
+        // Enable external regulator (if present)
+	if (pdata->use_reg_en && gpio_is_valid(pdata->reg_en_gpio))
+		gpio_set_value(pdata->reg_en_gpio, 1);
+
 	gpio_set_value(pdata->nreset_gpio, 1);
 	usleep_range(10000, 20000);
 	nanohub_clear_err_cnt(data);
@@ -2087,6 +2091,20 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 		}
 	}
 
+	ret = of_property_read_u32(dt, "sensorhub,use_reg_en",
+				   &pdata->use_reg_en);
+	if (ret == 0) {
+		ret = pdata->reg_en_gpio =
+		    of_get_named_gpio(dt, "sensorhub,reg-en", 0);
+		if (ret < 0) {
+			pr_err("nanohub: missing sensorhub,reg-en in device tree\n");
+			goto free_pdata;
+		}
+	} else {
+		pr_err("nanohub: missing sensorhub,use_reg_en in device tree\n");
+			goto free_pdata;
+	}
+
 #ifdef CONFIG_NANOHUB_BL_ST
 	/* optional (bl-max-frequency) */
 	pdata->bl_max_speed_hz = BL_MAX_SPEED_HZ;
@@ -2295,6 +2313,8 @@ static void nanohub_release_gpios_irqs(struct nanohub_data *data)
 #ifdef CONFIG_NANOHUB_DISPLAY
 	gpio_free(pdata->display_select_gpio);
 #endif
+	if (gpio_is_valid(pdata->reg_en_gpio))
+		gpio_free(pdata->reg_en_gpio);
 }
 
 struct iio_dev *nanohub_probe(struct device *dev, struct iio_dev *iio_dev)
