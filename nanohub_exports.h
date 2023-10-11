@@ -65,7 +65,12 @@ enum mcu_display_mode {
  * Query the display power state from MCU when display is controlled by MCU.
  * MCU_DISPLAY_NONE, when MCU doesn't control display.
  */
-
 extern int nanohub_query_display_state(void);
+
+/**
+ * Query the display power state from the MCU, regardless of whether the display is controlled by
+ * the MCU.
+ */
+extern int nanohub_query_display_state_no_check(void);
 
 #endif /* _NANOHUB_EXPORTS_H_ */
