@@ -2094,11 +2094,13 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 	ret = of_property_read_u32(dt, "sensorhub,use_reg_en",
 				   &pdata->use_reg_en);
 	if (ret == 0) {
-		ret = pdata->reg_en_gpio =
-		    of_get_named_gpio(dt, "sensorhub,reg-en", 0);
-		if (ret < 0) {
-			pr_err("nanohub: missing sensorhub,reg-en in device tree\n");
-			goto free_pdata;
+		if (pdata->use_reg_en) {
+			ret = pdata->reg_en_gpio =
+			    of_get_named_gpio(dt, "sensorhub,reg-en", 0);
+			if (ret < 0) {
+				pr_err("nanohub: missing sensorhub,reg-en in device tree\n");
+				goto free_pdata;
+			}
 		}
 	} else {
 		pr_err("nanohub: missing sensorhub,use_reg_en in device tree\n");
