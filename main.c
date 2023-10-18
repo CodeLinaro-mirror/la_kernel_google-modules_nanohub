@@ -884,7 +884,7 @@ static void __nanohub_hw_reset(struct nanohub_data *data, int boot_mode)
 		pr_warn("nanohub: failed to set S5A PGOOD state ret=%x\n", ret);
 
         // Enable external regulator (if present)
-	if (pdata->use_reg_en && gpio_is_valid(pdata->reg_en_gpio))
+	if (gpio_is_valid(pdata->reg_en_gpio))
 		gpio_set_value(pdata->reg_en_gpio, 1);
 
 	gpio_set_value(pdata->nreset_gpio, 1);
@@ -2091,21 +2091,8 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 		}
 	}
 
-	ret = of_property_read_u32(dt, "sensorhub,use_reg_en",
-				   &pdata->use_reg_en);
-	if (ret == 0) {
-		if (pdata->use_reg_en) {
-			ret = pdata->reg_en_gpio =
-			    of_get_named_gpio(dt, "sensorhub,reg-en", 0);
-			if (ret < 0) {
-				pr_err("nanohub: missing sensorhub,reg-en in device tree\n");
-				goto free_pdata;
-			}
-		}
-	} else {
-		pr_err("nanohub: missing sensorhub,use_reg_en in device tree\n");
-			goto free_pdata;
-	}
+	/* optional (external regulator enable) */
+	pdata->reg_en_gpio = of_get_named_gpio(dt, "sensorhub,reg-en-gpio", 0);
 
 #ifdef CONFIG_NANOHUB_BL_ST
 	/* optional (bl-max-frequency) */
