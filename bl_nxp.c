@@ -141,6 +141,10 @@ static int nanohub_bl_write_memory_retry(struct nanohub_data *data,
 int nanohub_bl_execute(struct nanohub_data *data, uint32_t prgm_counter,
 		       uint32_t ram_addr, uint32_t stack_ptr)
 {
+	// Undocumented (as of Revision 1 of the RT500 reference manual) requirement:
+	// The second argument of the Boot Rom's Execute command should be the image
+	// load address, which must be 64-bit aligned.
+	// See go/rt595-boot-rom-execute-alignment for more.
 	int ret = data->bl.write_cmd(data, BL_COMMAND_EXECUTE, 0, 3,
 				     prgm_counter, ram_addr, stack_ptr);
 	if (ret < 0)
