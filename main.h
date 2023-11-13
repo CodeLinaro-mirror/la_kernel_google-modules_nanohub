@@ -89,7 +89,8 @@ struct nanohub_data {
 	#define ID_NANOHUB_BRIGHTNESS 24
 	#define ID_NANOHUB_TOUCH 25
 	#define ID_NANOHUB_DISPLAY_KERNEL 26
-	#define ID_NANOHUB_MAX 27
+	#define ID_NANOHUB_PELE 27
+	#define ID_NANOHUB_MAX 28
 
 	struct iio_dev *iio_dev;
 	struct nanohub_io io[ID_NANOHUB_MAX];
