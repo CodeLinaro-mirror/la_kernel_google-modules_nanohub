@@ -889,7 +889,7 @@ static void __nanohub_hw_reset(struct nanohub_data *data, int boot_mode)
 		gpio_set_value(pdata->reg_en_gpio, 1);
 
 	gpio_set_value(pdata->nreset_gpio, 1);
-	usleep_range(10000, 20000);
+	usleep_range(14000, 24000);
 	nanohub_clear_err_cnt(data);
 }
 
