@@ -849,6 +849,13 @@ static int nanohub_spi_resume(struct device *dev)
 	return nanohub_resume(iio_dev);
 }
 
+static void nanohub_spi_shutdown(struct spi_device *spi)
+{
+	struct iio_dev *iio_dev = spi_get_drvdata(spi);
+
+	nanohub_shutdown(iio_dev);
+}
+
 static struct spi_device_id nanohub_spi_id[] = {
 	{NANOHUB_NAME, 0},
 	{},
@@ -868,6 +875,7 @@ static struct spi_driver nanohub_spi_driver = {
 		   },
 	.probe = nanohub_spi_probe,
 	.remove = nanohub_spi_remove,
+	.shutdown = nanohub_spi_shutdown,
 	.id_table = nanohub_spi_id,
 };
 

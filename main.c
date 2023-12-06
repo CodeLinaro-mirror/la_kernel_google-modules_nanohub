@@ -2450,6 +2450,15 @@ int nanohub_remove(struct iio_dev *iio_dev)
 	return 0;
 }
 
+void nanohub_shutdown(struct iio_dev *iio_dev)
+{
+	struct nanohub_data *data = iio_priv(iio_dev);
+	const struct nanohub_platform_data *pdata = data->pdata;
+
+	// Hold the MCU in reset during shutdown. See b/313042435.
+	gpio_set_value(pdata->nreset_gpio, 0);
+}
+
 int nanohub_suspend(struct iio_dev *iio_dev)
 {
 	struct nanohub_data *data = iio_priv(iio_dev);

@@ -162,6 +162,7 @@ int nanohub_remove(struct iio_dev *iio_dev);
 int nanohub_suspend(struct iio_dev *iio_dev);
 int nanohub_suspend_noirq(struct iio_dev *iio_dev);
 int nanohub_resume(struct iio_dev *iio_dev);
+void nanohub_shutdown(struct iio_dev *iio_dev);
 
 static inline int nanohub_irq1_fired(struct nanohub_data *data)
 {
