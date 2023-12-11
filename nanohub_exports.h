@@ -22,6 +22,7 @@
 #define NANOHUB_TOUCH_CHANNEL_ID 25
 #define NANOHUB_DISPLAY_KERNEL_CHANNEL_ID 26
 #define NANOHUB_PELE_CHANNEL_ID 27
+#define NANOHUB_TOUCH_KERNEL_CHANNEL_ID 29
 
 /**
  * Sends a message over a nanohub channel.
