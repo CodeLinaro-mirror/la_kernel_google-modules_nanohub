@@ -2,7 +2,18 @@
 
 load(
     "//build/kernel/kleaf:kernel.bzl",
+    "ddk_headers",
     "kernel_module",
+)
+
+ddk_headers(
+    name = "include_nanohub_headers",
+    hdrs = [":nanohub_headers"],
+    includes = ["."],
+    visibility = [
+        "//private/google-modules:__subpackages__",
+        "//private/msm-google-modules/display:__subpackages__",
+    ],
 )
 
 filegroup(
@@ -30,5 +41,6 @@ kernel_module(
     visibility = [
         "//private/devices/google:__subpackages__",
         "//private/google-modules:__subpackages__",
+        "//private/msm-google-modules/display:__subpackages__",
     ],
 )
