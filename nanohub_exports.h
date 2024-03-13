@@ -21,6 +21,8 @@
 #define NANOHUB_BRIGHTNESS_CHANNEL_ID 24
 #define NANOHUB_TOUCH_CHANNEL_ID 25
 #define NANOHUB_DISPLAY_KERNEL_CHANNEL_ID 26
+#define NANOHUB_PELE_CHANNEL_ID 27
+#define NANOHUB_TOUCH_KERNEL_CHANNEL_ID 29
 
 /**
  * Sends a message over a nanohub channel.
@@ -65,7 +67,12 @@ enum mcu_display_mode {
  * Query the display power state from MCU when display is controlled by MCU.
  * MCU_DISPLAY_NONE, when MCU doesn't control display.
  */
-
 extern int nanohub_query_display_state(void);
+
+/**
+ * Query the display power state from the MCU, regardless of whether the display is controlled by
+ * the MCU.
+ */
+extern int nanohub_query_display_state_no_check(void);
 
 #endif /* _NANOHUB_EXPORTS_H_ */
