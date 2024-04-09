@@ -12,7 +12,6 @@ ddk_headers(
     includes = ["."],
     visibility = [
         "//private/google-modules:__subpackages__",
-        "//private/msm-google-modules/display:__subpackages__",
     ],
 )
 
@@ -52,6 +51,5 @@ kernel_module(
     visibility = [
         "//private/devices/google:__subpackages__",
         "//private/google-modules:__subpackages__",
-        "//private/msm-google-modules/display:__subpackages__",
     ],
 )

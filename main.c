@@ -56,10 +56,6 @@
 #include "bl_nxp.h"
 #endif
 
-#ifdef CONFIG_NANOHUB_DISPLAY
-#include "display.h"
-#endif
-
 #define READ_QUEUE_DEPTH	20
 #define APP_FROM_HOST_EVENTID	0x000000F8
 #define FIRST_SENSOR_EVENTID	0x00000200
@@ -133,8 +129,6 @@ static struct nanohub_data *priv_nanohub_data;
 EXPORT_SYMBOL(nanohub_send_message);
 EXPORT_SYMBOL(nanohub_register_listener);
 EXPORT_SYMBOL(nanohub_unregister_listener);
-EXPORT_SYMBOL(nanohub_query_display_state);
-EXPORT_SYMBOL(nanohub_query_display_state_no_check);
 
 static struct class *sensor_class;
 static int major;
@@ -144,9 +138,6 @@ static const struct gpio_config gconf[] = {
 	{ PLAT_GPIO_DEF(nreset, GPIOF_OUT_INIT_HIGH) },
 	{ PLAT_GPIO_DEF(boot0, GPIOF_OUT_INIT_HIGH) },
 	{ PLAT_GPIO_DEF(boot2, GPIOF_OUT_INIT_HIGH) },
-#ifdef CONFIG_NANOHUB_DISPLAY
-	{ PLAT_GPIO_DEF(display_select, GPIOF_OUT_INIT_HIGH) },
-#endif
 	{ PLAT_GPIO_DEF_IRQ(irq1, GPIOF_DIR_IN, 0) },
 	{ PLAT_GPIO_DEF_IRQ(irq2, GPIOF_DIR_IN, GPIO_OPT_OPTIONAL) },
 };
@@ -1408,12 +1399,6 @@ static struct device_attribute attributes[] = {
 	__ATTR(nreset, 0660, nanohub_pin_nreset_get, nanohub_pin_nreset_set),
 	__ATTR(boot0, 0660, nanohub_pin_boot0_get, nanohub_pin_boot0_set),
 	__ATTR(boot2, 0660, nanohub_pin_boot2_get, nanohub_pin_boot2_set),
-#ifdef CONFIG_NANOHUB_DISPLAY
-	__ATTR(display_select, 0660, nanohub_pin_display_select_get,
-	       nanohub_pin_display_select_set),
-	__ATTR(display_state, 0440, nanohub_get_display_state, NULL),
-	__ATTR(display_state_no_check, 0440, nanohub_get_display_state_no_check, NULL),
-#endif
 #ifdef CONFIG_NANOHUB_BL_ST
 	__ATTR(lock, 0220, NULL, nanohub_lock_bl),
 	__ATTR(unlock, 0220, NULL, nanohub_unlock_bl),
@@ -1613,7 +1598,7 @@ ssize_t nanohub_send_message(int channel_id, const char *buffer, size_t length)
 	return ret;
 }
 
-void nanohub_register_listener(int channel_id,
+bool nanohub_register_listener(int channel_id,
 				void (*on_message_received)(const char *buffer,
 				size_t length))
 {
@@ -1621,10 +1606,11 @@ void nanohub_register_listener(int channel_id,
 	struct nanohub_io *io;
 	if (!data) {
 		pr_warn("%s: nanohub is not ready for kernel access\n", __func__);
-		return;
+		return false;
 	}
 	io = &data->io[channel_id];
 	io->on_message_received = on_message_received;
+	return true;
 }
 
 void nanohub_unregister_listener(int channel_id)
@@ -1637,24 +1623,6 @@ void nanohub_unregister_listener(int channel_id)
 	}
 	io = &data->io[channel_id];
 	io->on_message_received = NULL;
-}
-
-int nanohub_query_display_state(void)
-{
-#ifdef CONFIG_NANOHUB_DISPLAY
-	return nanohub_query_display_state_internal(priv_nanohub_data, true);
-#else
-	return -ENOSYS;
-#endif
-}
-
-int nanohub_query_display_state_no_check(void)
-{
-#ifdef CONFIG_NANOHUB_DISPLAY
-	return nanohub_query_display_state_internal(priv_nanohub_data, false);
-#else
-	return -ENOSYS;
-#endif
 }
 
 static unsigned int nanohub_poll(struct file *file, poll_table *wait)
@@ -2053,12 +2021,6 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 		goto free_pdata;
 	}
 
-#ifdef CONFIG_NANOHUB_DISPLAY
-        /* optional (display select gpio) */
-	pdata->display_select_gpio =
-            of_get_named_gpio(dt, "sensorhub,display-select-gpio", 0);
-#endif
-
 	/* optional (spi) */
 	pdata->spi_cs_gpio = of_get_named_gpio(dt, "sensorhub,spi-cs-gpio", 0);
 
@@ -2369,9 +2331,6 @@ static void nanohub_release_gpios_irqs(struct nanohub_data *data)
 	gpio_set_value(pdata->boot0_gpio, 1);
 	gpio_free(pdata->boot0_gpio);
 	gpio_free(pdata->boot2_gpio);
-#ifdef CONFIG_NANOHUB_DISPLAY
-	gpio_free(pdata->display_select_gpio);
-#endif
 	if (gpio_is_valid(pdata->reg_en_gpio))
 		gpio_free(pdata->reg_en_gpio);
 }

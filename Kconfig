@@ -32,11 +32,4 @@ config NANOHUB_BL_ST
 
 	  If in doubt, say N here.
 
-config NANOHUB_DISPLAY
-	bool "Nanohub DISPLAY"
-	help
-	  Enable nanohub display support.
-
-	  If in doubt, say N here.
-
 endif # NANOHUB

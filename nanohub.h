@@ -34,8 +34,5 @@ struct nanohub_platform_data {
 	struct nanohub_flash_bank *shared_flash_banks;
 #endif
 	const char *firmware_name;
-#ifdef CONFIG_NANOHUB_DISPLAY
-        u32 display_select_gpio;
-#endif
 };
 #endif /* __NANOHUB_NANOHUB_H */

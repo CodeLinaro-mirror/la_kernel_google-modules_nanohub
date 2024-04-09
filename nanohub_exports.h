@@ -9,6 +9,8 @@
 //
 // Your module will have a module dependency on nanohub.
 
+#include <linux/device.h>
+
 #define MAX_MESSAGE_SIZE 255
 #define NANOHUB_AUDIO_CHANNEL_ID 16
 #define NANOHUB_DISPLAY_CHANNEL_ID 17
@@ -40,8 +42,10 @@ extern ssize_t nanohub_send_message(int channel_id, const char *buffer,
  *
  * on_message_received callback will be invoked when nanohub receives a new message
  * from MCU on that channel.
+ *
+ * Returns false if nanohub is not ready for access
  */
-extern void nanohub_register_listener(
+extern bool nanohub_register_listener(
 	int channel_id,
 	void (*on_message_received)(const char *buffer, size_t length));
 
@@ -49,29 +53,5 @@ extern void nanohub_register_listener(
  * Unregister the message listener of a nanohub channel.
  */
 extern void nanohub_unregister_listener(int channel_id);
-
-/**
- * MCU display power state returned from nanohub_query_display_state
- */
-enum mcu_display_mode {
-	MCU_DISPLAY_NONE = 0,
-	MCU_DISPLAY_INIT = 1,
-	MCU_DISPLAY_OFF = 2,
-	MCU_DISPLAY_IDLE = 3,
-	MCU_DISPLAY_ON = 4,
-	MCU_DISPLAY_HIGH_BRIGHTNESS = 5,
-};
-
-/**
- * Query the display power state from MCU when display is controlled by MCU.
- * MCU_DISPLAY_NONE, when MCU doesn't control display.
- */
-extern int nanohub_query_display_state(void);
-
-/**
- * Query the display power state from the MCU, regardless of whether the display is controlled by
- * the MCU.
- */
-extern int nanohub_query_display_state_no_check(void);
 
 #endif /* _NANOHUB_EXPORTS_H_ */
