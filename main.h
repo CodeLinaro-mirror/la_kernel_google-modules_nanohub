@@ -98,7 +98,9 @@ struct nanohub_data {
 	struct nanohub_io io[ID_NANOHUB_MAX];
 
 	struct nanohub_comms comms;
+#if defined(CONFIG_NANOHUB_BL_ST) || defined(CONFIG_NANOHUB_BL_NXP)
 	struct nanohub_bl bl;
+#endif
 	const struct nanohub_platform_data *pdata;
 	int irq1;
 	int irq2;
