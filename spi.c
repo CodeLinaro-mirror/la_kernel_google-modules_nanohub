@@ -188,7 +188,6 @@ static int spi_bl_open(const void *data)
 
 	spi_bus_lock(spi_data->device->master);
 	spi_data->device->max_speed_hz = spi_data->data.pdata->bl_max_speed_hz;
-	spi_data->device->mode = SPI_MODE_0;
 	spi_data->device->bits_per_word = 8;
 	ret = spi_setup(spi_data->device);
 	if (!ret)
@@ -789,7 +788,6 @@ static int nanohub_spi_probe(struct spi_device *spi)
 	// Set up the SPI bus and run an empty message to set the idle state.
 	// This setup can overridden in nanohub_spi_open and spi_bl_open.
 	spi_data->device->max_speed_hz = spi_data->data.max_speed_hz;
-	spi_data->device->mode = SPI_MODE_3;
 	spi_data->device->bits_per_word = SPI_BITS_PER_WORD;
 	spi_setup(spi_data->device);
 	spi_message_init_with_transfers(&msg, &xfer, 1);
