@@ -1103,8 +1103,6 @@ static ssize_t nanohub_download_kernel_bl(struct device *dev,
 }
 #endif
 
-#ifdef CONFIG_NANOHUB_BL_NXP
-
 static ssize_t nanohub_firmware_name_query(struct device *dev,
 					   struct device_attribute *attr,
 					   char *buf)
@@ -1118,6 +1116,8 @@ static ssize_t nanohub_firmware_name_query(struct device *dev,
 	}
 	return 0;
 }
+
+#ifdef CONFIG_NANOHUB_BL_NXP
 
 static ssize_t nanohub_download_firmware_request(struct device *dev,
 						 struct device_attribute *attr,
@@ -1417,8 +1417,8 @@ static struct device_attribute attributes[] = {
 	__ATTR(lock, 0220, NULL, nanohub_lock_bl),
 	__ATTR(unlock, 0220, NULL, nanohub_unlock_bl),
 #endif
-#ifdef CONFIG_NANOHUB_BL_NXP
 	__ATTR(firmware_name, 0440, nanohub_firmware_name_query, NULL),
+#ifdef CONFIG_NANOHUB_BL_NXP
 	__ATTR(download_firmware, 0220, NULL, nanohub_download_firmware_request),
 #endif
 	__ATTR(wakeup_event_msec, 0660, nanohub_wakeup_event_msec_get,
@@ -2185,14 +2185,12 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 	}
 #endif
 
-#ifdef CONFIG_NANOHUB_BL_NXP
 	pdata->firmware_name = of_get_property(dt, "sensorhub,firmware", NULL);
 	if (!pdata->firmware_name) {
 		pr_err("nanohub: missing sensorhub,firmware in device tree\n");
 		ret = -EINVAL;
 		goto free_pdata;
 	}
-#endif
 
 	return pdata;
 
