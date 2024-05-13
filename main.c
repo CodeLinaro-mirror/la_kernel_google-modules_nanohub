@@ -76,6 +76,7 @@
 #define WAKEUP_ERR_TIME_NS	(60LL * NSEC_PER_SEC)
 #define WAKEUP_ERR_CNT		4
 #define BL_MAX_SPEED_HZ		1000000
+#define DT_MAX_PROP_SIZE	32
 
 #define GPIO05_INT_SET_TYPE			0x00008C11
 #define GPIO05_INT_POLARITY_HIGH		0x00008C12
@@ -1931,6 +1932,66 @@ static int nanohub_kthread(void *arg)
 }
 
 #ifdef CONFIG_OF
+static int nanohub_parse_vreg(struct device *dev, struct regulator **supply, const char *name)
+{
+	int ret = 0;
+	char prop_name[DT_MAX_PROP_SIZE];
+	u32 val;
+	u32 vals[2];
+
+	snprintf(prop_name, DT_MAX_PROP_SIZE, "sensorhub,%s", name);
+	*supply = devm_regulator_get(dev, prop_name);
+	if (IS_ERR(*supply)) {
+		pr_err("nanohub: failed to get %s\n", name);
+		goto out;
+	}
+
+	snprintf(prop_name, DT_MAX_PROP_SIZE, "sensorhub,%s-current", name);
+	ret = of_property_read_u32(dev->of_node, prop_name, &val);
+	if (!ret) {
+		ret = regulator_set_load(*supply, val);
+		if (ret < 0) {
+			pr_err("nanohub: error setting %s load\n", name);
+			goto out;
+		}
+	}
+	snprintf(prop_name, DT_MAX_PROP_SIZE, "sensorhub,%s-voltage", name);
+	ret = of_property_read_u32_array(dev->of_node, prop_name, vals, 2);
+	if (!ret) {
+		ret = regulator_set_voltage(*supply, vals[0], vals[1]);
+		if (ret < 0) {
+			pr_err("nanohub: error setting %s voltage\n", name);
+			goto out;
+		}
+	}
+	ret = regulator_enable(*supply);
+	if (ret < 0) {
+		pr_err("nanohub: error enabling %s\n", name);
+		goto out;
+	}
+out:
+	return ret;
+}
+
+static int nanohub_parse_supplies(struct device *dev, struct regulator *supplies[],
+				  const char *list, int cnt)
+{
+	int i, ret = 0;
+	const char *name = NULL;
+
+	for (i = 0; i < cnt; i++) {
+		ret = of_property_read_string_index(dev->of_node, list, i, &name);
+		if (ret)
+			goto out;
+
+		ret = nanohub_parse_vreg(dev, &supplies[i], name);
+		if (ret < 0)
+			goto out;
+	}
+out:
+	return ret;
+}
+
 static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 {
 	struct nanohub_platform_data *pdata;
@@ -2079,30 +2140,25 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 		nanohub_pmic_irq_config(pdata->pmic_regmap);
 	}
 
-	pdata->vddio = devm_regulator_get_optional(dev, "rt5xx-vddio");
-	if (!IS_ERR(pdata->vddio)) {
-		u32 vals[2];
-		ret = of_property_read_u32(dt, "sensorhub,rt5xx-vddio-current", &val);
-		if (!ret) {
-			ret = regulator_set_load(pdata->vddio, val);
-			if (ret < 0) {
-				pr_err("nanohub: error setting rt5xx-vddio load\n");
-				goto free_pdata;
-			}
-		}
-		ret = of_property_read_u32_array(dt, "sensorhub,rt5xx-vddio-voltage", vals, 2);
-		if (!ret) {
-			ret = regulator_set_voltage(pdata->vddio, vals[0], vals[1]);
-			if (ret < 0) {
-				pr_err("nanohub: error setting rt5xx-vddio voltage\n");
-				goto free_pdata;
-			}
-		}
-		ret = regulator_enable(pdata->vddio);
-		if (ret < 0) {
-			pr_err("nanohub: error enabling rt5xx-vddio\n");
+	pdata->supplies_cnt = of_property_count_strings(dt, "sensorhub,static-supplies");
+
+	if (pdata->supplies_cnt < 0) {
+		pr_err("nanohub: failed to get static supplies(%d)\n", pdata->supplies_cnt);
+		goto free_pdata;
+	} else if (pdata->supplies_cnt > 0) {
+		pdata->supplies = devm_kcalloc(dev, pdata->supplies_cnt, sizeof(struct regulator *),
+					       GFP_KERNEL);
+		if (!pdata->supplies) {
+			ret = -ENOMEM;
 			goto free_pdata;
 		}
+		ret = nanohub_parse_supplies(dev, pdata->supplies, "sensorhub,static-supplies",
+					     pdata->supplies_cnt);
+		if (ret < 0) {
+			goto free_supplies;
+		}
+	} else {
+		pdata->supplies = NULL;
 	}
 
 	/* optional (external regulator enable) */
@@ -2189,7 +2245,7 @@ static struct nanohub_platform_data *nanohub_parse_dt(struct device *dev)
 	if (!pdata->firmware_name) {
 		pr_err("nanohub: missing sensorhub,firmware in device tree\n");
 		ret = -EINVAL;
-		goto free_pdata;
+		goto free_supplies;
 	}
 
 	return pdata;
@@ -2200,6 +2256,8 @@ no_mem_shared:
 no_mem:
 	ret = -ENOMEM;
 #endif
+free_supplies:
+	devm_kfree(dev, pdata->supplies);
 free_pdata:
 	devm_kfree(dev, pdata);
 	return ERR_PTR(ret);
