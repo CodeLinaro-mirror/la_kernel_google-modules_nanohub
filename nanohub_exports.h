@@ -56,11 +56,10 @@ extern void nanohub_unregister_listener(int channel_id);
 enum mcu_display_mode {
 	MCU_DISPLAY_NONE = 0,
 	MCU_DISPLAY_INIT = 1,
-	MCU_DISPLAY_SLEEP = 2,
-	MCU_DISPLAY_OFF = 3,
-	MCU_DISPLAY_IDLE = 4,
-	MCU_DISPLAY_ON = 5,
-	MCU_DISPLAY_HIGH_BRIGHTNESS = 6,
+	MCU_DISPLAY_OFF = 2,
+	MCU_DISPLAY_IDLE = 3,
+	MCU_DISPLAY_ON = 4,
+	MCU_DISPLAY_HIGH_BRIGHTNESS = 5,
 };
 
 /**
