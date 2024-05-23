@@ -1465,6 +1465,7 @@ static int nanohub_create_devices(struct nanohub_data *data)
 		{ "nanohub_pele", 1, false, true },
 		{ "nanohub_bt", 1, false, true },
 		{ "nanohub_touch_kernel", 1, true, false },
+		{ "nanohub_wac_bootloader", 1, false, false },
 	};
 	static_assert(ARRAY_SIZE(device_configs) == ID_NANOHUB_MAX - ID_NANOHUB_CLIENT_NUM_IDS + 1);
 

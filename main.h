@@ -93,7 +93,8 @@ struct nanohub_data {
 	#define ID_NANOHUB_PELE 27
 	#define ID_NANOHUB_BT 28
 	#define ID_NANOHUB_TOUCH_KERNEL 29
-	#define ID_NANOHUB_MAX 30
+	#define ID_NANOHUB_WAC_BOOTLOADER 30
+	#define ID_NANOHUB_MAX 31
 
 	struct iio_dev *iio_dev;
 	struct nanohub_io io[ID_NANOHUB_MAX];

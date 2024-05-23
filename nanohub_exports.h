@@ -25,6 +25,7 @@
 #define NANOHUB_DISPLAY_KERNEL_CHANNEL_ID 26
 #define NANOHUB_PELE_CHANNEL_ID 27
 #define NANOHUB_TOUCH_KERNEL_CHANNEL_ID 29
+#define NANOHUB_WAC_BOOTLOADER_CHANNEL_ID 30
 
 /**
  * Sends a message over a nanohub channel.
