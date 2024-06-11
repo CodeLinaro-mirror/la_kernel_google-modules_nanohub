@@ -3,26 +3,13 @@
 load(
     "//build/kernel/kleaf:kernel.bzl",
     "ddk_headers",
-    "kernel_module",
+    "ddk_module",
 )
 
 ddk_headers(
     name = "include_nanohub_headers",
-    hdrs = [":nanohub_headers"],
+    hdrs = ["nanohub_exports.h"],
     includes = ["."],
-    visibility = [
-        "//private/google-modules:__subpackages__",
-    ],
-)
-
-filegroup(
-    name = "nanohub_headers",
-    srcs = [
-        "nanohub_exports.h",
-    ],
-    visibility = [
-        "//private/google-modules:__subpackages__",
-    ],
 )
 
 filegroup(
@@ -36,20 +23,44 @@ filegroup(
     ],
 )
 
-kernel_module(
+ddk_module(
     name = "nanohub",
-    srcs = glob([
-        "**/*.c",
-        "**/*.h",
-    ]) + [
-        "Kbuild",
+    srcs = [
+        "comms.c",
+        "comms.h",
+        "main.c",
+        "main.h",
+        "nanohub.h",
     ],
-    outs = [
-        "nanohub.ko",
-    ],
+    out = "nanohub.ko",
+    hdrs = ["include_nanohub_headers"],
+    conditional_srcs = {
+        "CONFIG_NANOHUB_SPI": {
+            True: [
+                "spi.c",
+                "spi.h",
+            ],
+        },
+        "CONFIG_NANOHUB_BL_NXP": {
+            True: [
+                "bl_nxp.c",
+                "bl_nxp.h",
+            ],
+        },
+        "CONFIG_NANOHUB_BL_ST": {
+            True: [
+                "bl_st.c",
+                "bl_st.h",
+            ],
+        },
+    },
+    kconfig = ":nanohub.kconfig",
     kernel_build = "//private/google-modules/soc/msm:msm_kernel_build",
     visibility = [
         "//private/devices/google:__subpackages__",
         "//private/google-modules:__subpackages__",
+    ],
+    deps = [
+        "//private/msm-google:all_headers",
     ],
 )
