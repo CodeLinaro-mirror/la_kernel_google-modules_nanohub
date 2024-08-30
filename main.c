@@ -1762,6 +1762,26 @@ static void nanohub_process_buffer(struct nanohub_data *data, uint8_t id,
 	}
 }
 
+static void nanohub_print_buffer_usage(struct nanohub_data *data)
+{
+	unsigned int i;
+
+	for (i = 0; i < ID_NANOHUB_MAX; i++) {
+		unsigned int depth = 0;
+		struct list_head *pos;
+		struct nanohub_io *pio = &data->io[i];
+
+		spin_lock(&pio->buf_wait.lock);
+		list_for_each(pos, &pio->buf_list)
+			depth++;
+		spin_unlock(&pio->buf_wait.lock);
+
+		if (depth != 0)
+			pr_warn("nanohub: Channel %u: %u available messages\n",
+				i, depth);
+	}
+}
+
 static int nanohub_kthread(void *arg)
 {
 	struct nanohub_data *data = (struct nanohub_data *)arg;
@@ -1870,12 +1890,20 @@ static int nanohub_kthread(void *arg)
 				}
 			}
 		} else {
+			static DEFINE_RATELIMIT_STATE(buffers_exhausted_ratelimit,
+						      DEFAULT_RATELIMIT_INTERVAL,
+						      DEFAULT_RATELIMIT_BURST);
 			if (!nanohub_irq1_fired(data) &&
 			    !nanohub_irq2_fired(data)) {
 				nanohub_set_state(data, ST_IDLE);
 				continue;
 			}
-			pr_warn_ratelimited("nanohub: buffers exhausted");
+
+			if (__ratelimit(&buffers_exhausted_ratelimit)) {
+				pr_warn("nanohub: buffers exhausted");
+				nanohub_print_buffer_usage(data);
+			}
+
 			/* pending interrupt, but no room to read data -
 			 * clear interrupts */
 			if (request_wakeup(data))
