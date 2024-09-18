@@ -1780,9 +1780,13 @@ static void nanohub_process_buffer(struct nanohub_data *data, uint8_t id,
 
 static void nanohub_print_buffer_usage(struct nanohub_data *data)
 {
+	#define LOG_MAX_LEN 255
+	char buf[LOG_MAX_LEN];
+	size_t len = 0;
 	unsigned int i;
 
-	for (i = 0; i < ID_NANOHUB_MAX; i++) {
+	buf[0] = '\0';
+	for (i = 0; i < ID_NANOHUB_MAX && len < LOG_MAX_LEN; i++) {
 		unsigned int depth = 0;
 		struct list_head *pos;
 		struct nanohub_io *pio = &data->io[i];
@@ -1793,9 +1797,12 @@ static void nanohub_print_buffer_usage(struct nanohub_data *data)
 		spin_unlock(&pio->buf_wait.lock);
 
 		if (depth != 0)
-			pr_warn("nanohub: Channel %u: %u available messages\n",
-				i, depth);
+			len += snprintf(buf + len, LOG_MAX_LEN - len,
+					"%u:%u,", i, depth);
 	}
+
+	pr_warn("nanohub: buffers exhausted {%s%s}", buf,
+		(len > LOG_MAX_LEN) ? "..." : "");
 }
 
 static int nanohub_kthread(void *arg)
@@ -1915,10 +1922,8 @@ static int nanohub_kthread(void *arg)
 				continue;
 			}
 
-			if (__ratelimit(&buffers_exhausted_ratelimit)) {
-				pr_warn("nanohub: buffers exhausted");
+			if (__ratelimit(&buffers_exhausted_ratelimit))
 				nanohub_print_buffer_usage(data);
-			}
 
 			/* pending interrupt, but no room to read data -
 			 * clear interrupts */
