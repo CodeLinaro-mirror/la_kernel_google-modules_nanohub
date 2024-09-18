@@ -51,6 +51,7 @@ struct nanohub_io {
 	atomic_t busy;
 	uint8_t id;
 	bool is_kernel;
+	bool drop_when_closed;
 	void (*on_message_received)(const char *buffer, size_t length);
 };
 
