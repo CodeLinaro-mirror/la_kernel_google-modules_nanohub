@@ -1174,7 +1174,7 @@ static void nanohub_download_firmware(struct device *dev)
 	int ret;
 
 	pr_info("nanohub: firmware download: %s\n", fw_request->fw_name);
-	pr_info("nanohub: firmware image offset: %lu\n",
+	pr_info("nanohub: firmware image offset: %u\n",
 		fw_request->fw_image_offset);
 
 	atomic_set(&fw_request->state, FW_IN_PROGRESS);
